@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>말하는 모루</title>
+  <meta name="theme-color" content="#72b891">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <main>
+    <canvas id="grove" aria-hidden="true"></canvas>
+    <canvas id="stage" aria-label="레서판다 모루를 터치하거나 위아래로 쓰다듬어 보세요. 가로로 드래그하면 좌우로 돌아요"></canvas>
+    <div id="sparkles" aria-hidden="true"></div>
+    <header>
+      <h1><svg><use href="#paw"/></svg>말하는 <strong>모루</strong></h1>
+      <button id="sound" aria-label="소리 끄기" title="소리 끄기"><svg><use href="#audio"/></svg></button>
+      <button id="photo" aria-label="사진 저장" title="사진 저장"><svg><use href="#camera"/></svg></button>
+    </header>
+    <aside id="tricks" aria-label="모루의 재롱"></aside>
+    <div id="status" role="status" aria-live="polite">모루가 오고 있어요</div>
+    <button id="again" hidden><svg><use href="#audio"/></svg>다시 듣기</button>
+    <nav aria-label="모루와 놀기">
+      <button data-action="snack"><span><svg><use href="#snack"/></svg></span>간식</button>
+      <button data-action="play"><span><svg><use href="#play"/></svg></span>공놀이</button>
+      <button data-action="talk" aria-pressed="false"><span><svg><use href="#mic"/></svg><i></i><i></i><i></i><i></i><i></i></span><b>말하기</b></button>
+      <button data-action="dance"><span><svg><use href="#dance"/></svg></span>춤추기</button>
+      <button data-action="nap" aria-pressed="false"><span><svg><use href="#nap"/></svg></span><b>낮잠</b></button>
+    </nav>
+  </main>
+  <script type="module" src="/src/app.js"></script>
+</body>
+</html>

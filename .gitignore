@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.blend1
+art/checks/
+*.log
+logs/
+*.zip
+.env*
+*.blend
+__pycache__/
