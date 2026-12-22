@@ -21,9 +21,9 @@ export function rig(model, apple, ball, shadow) {
   const {Moru, Head, Torso, Tail} = nodes
   if (!Moru || !Head || !Torso || !Tail) throw Error('Moru rig missing')
   const sway=makeTail(nodes)
-  let winkAt = 1.8, blinkAt = 2.6, loud = 0
+  let winkAt = 1.8, blinkAt = 2.6, loud = 0, expression = 0, speaking = 0
   const key = (o,k,v) => { o.morphTargetInfluences[o.morphTargetDictionary[k]] = clamp(v) }
-  return function animate(time,dt,action,age,look,voice,level,side,narrow=0) {
+  return function animate(time,dt,action,age,look,voice,level,side,narrow=0,vocal=-1) {
     const e = poseTime(action,age)
     const p=motion(action,age,e,side,time,voice,level)
     const weight = n => action===n?e:0
@@ -38,8 +38,12 @@ export function rig(model, apple, ball, shadow) {
     const bounce = Math.abs(sin(beat)), skip = Math.abs(sin(age*2*pi))
     const height = (p.y + .13*bounce*dance + .19*surprise*sin(clamp(age/.68)*pi))
     loud += (speak*level-loud)*(1-Math.exp(-dt*27))
-    const openness = .215 + p.jaw + .70*loud + .62*tickle*(.65+.35*sin(age*23)) + .69*munch + .38*wave + .78*surprise + .17*dance
+    const baseOpen = .215 + p.jaw + .70*loud + .62*tickle*(.65+.35*sin(age*23)) + .69*munch + .38*wave + .78*surprise + .17*dance
     const turn = look.x*.23*(1-nap) + sin(time*.9)*.036 + .15*dance*sin(beat)
+    // Follow the recorded syllables while keeping part of the authored pose.
+    expression += (Math.max(0,vocal)-expression)*(1-Math.exp(-dt*28))
+    speaking += ((vocal>=0?1:0)-speaking)*(1-Math.exp(-dt*23))
+    const openness = baseOpen*(1-.68*speaking)+(.095+.9*expression)*.68*speaking
     const x = (p.x+dance*.19*sin(beat)+tickle*.086*sin(age*17))*(1-.68*narrow)
       - side*.135*weight('wink')*narrow
     Moru.rotation.y=p.spin
@@ -91,7 +95,7 @@ export function rig(model, apple, ball, shadow) {
     for(const n of ['Smile','Tongue','LipTop','LipBottom']) {
       key(nodes[n],'Open',openness*(1-nap))
       key(nodes[n],'Grin',.22+p.grin+joy*.63+wave*.42)
-      key(nodes[n],'Round',p.round+.8*surprise+loud*(.45+.4*sin(time*21)))
+      key(nodes[n],'Round',p.round+.8*surprise+.15*expression+loud*(.45+.4*sin(time*21)))
     }
     apple.visible=snack>0 && age<2.57
     if(apple.visible) {

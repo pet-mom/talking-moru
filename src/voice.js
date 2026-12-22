@@ -1,3 +1,20 @@
+import { createReactions } from './reactions.js'
+
+const reactions = createReactions(async name => {
+  const res = await fetch(import.meta.env.BASE_URL + 'voices/' + name + '.wav')
+  if (!res.ok) throw Error('HTTP ' + res.status)
+  return res.arrayBuffer()
+})
+export const preloadReactions = () => reactions.preload()
+export const reactionLevel = () => reactions.amplitude()
+
+export function react(name, quiet = false) {
+  if (muted || mode !== 'idle' || !window.AudioContext || document.hidden) return
+  if (quiet && ctx?.state !== 'running') return
+  const c = audio()
+  return reactions.play(name, c, out, quiet ? .45 : 1)
+}
+
 // The microphone is opened only by the talk button. Nothing leaves this tab.
 let ctx, out, live, replay, take, muted = false
 let generation = 0
@@ -19,6 +36,7 @@ function audio() {
 }
 
 export function mute(flag) {
+  if (flag) reactions.stop()
   muted = flag
   if (out) out.gain.value = flag ? 0 : .76
 }
@@ -47,6 +65,7 @@ function release() {
 }
 
 export function stopVoice(msg = '') {
+  reactions.stop()
   generation++
   if (live?.rec.state === 'recording') live.rec.stop()
   release()
@@ -88,6 +107,7 @@ export function repeat() {
 }
 
 export async function talk() {
+  reactions.stop()
   if (mode === 'listen') { live.rec.stop(); return }
   if (mode !== 'idle') { stopVoice(); return }
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !window.AudioContext) {

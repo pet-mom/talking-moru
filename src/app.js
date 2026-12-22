@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import icons from './icons.svg?raw'
 import { paint } from './forest.js'
 import { rig, poseTime } from './rig.js'
-import { mute, tone, level, talk, repeat, stopVoice } from './voice.js'
+import { mute, tone, level, talk, repeat, stopVoice, react, preloadReactions, reactionLevel } from './voice.js'
 
 document.body.insertAdjacentHTML('afterbegin', icons)
 const $ = q=>document.querySelector(q)
@@ -105,13 +105,7 @@ function act(next,s=1){
   action=next;start=time;side=s;beat=-1;cue=0;idleAt=time+durations[next]+10
   nap.setAttribute('aria-pressed',String(action==='nap'))
   nap.querySelector('b').textContent=action==='nap'?'깨우기':'낮잠'
-  if(next==='nap') tone(392,.64,.12,196)
-  else if(next==='surprise') tone(260,.34,.16,1070)
-  else if(next==='hop') tone(340,.24,.12,940)
-  else if(next==='pet'||next==='tickle'){
-    for(let j=0;j<4;j++)tone(610+j*41,.26,.11,820+j*78,j*.153)
-  }
-  else if(next!=='dance')tone(530,.26,.12,810)
+  react(next)
 }
 document.addEventListener('voice',({detail:d})=>{
   voice=d.phase
@@ -196,7 +190,7 @@ stage.onpointermove=e=>{
   if(press.kind==='turn'){
     desired=T.MathUtils.clamp(press.from+dx/Math.min(320,innerWidth*.4)*.61,-.61,.61)
     target.set(0,0)
-  }else if(press.kind==='pet'&&press.point&&(!press.last||time-press.last>.7)){
+  }else if(press.kind==='pet'&&press.point&&(!press.last||time-press.last>2)){
     press.last=time
     act(press.point.y>1.73?'pet':'tickle')
     burst(e.clientX,e.clientY,'♥',3)
@@ -229,16 +223,16 @@ stage.onlostpointercapture=()=>{if(press)endDrag()}
 stage.onpointerleave=()=>{if(!press)target.set(0,0)}
 function rhythm(age) {
   if(!poseTime(action,age))return
-  const tick=Math.floor(age*({dance:5,snack:2.7,play:1.45,nap:.7}[action]||0))
-  if(tick===beat)return
+  // The bouncing ball reaches the ground halfway through each arc.
+  const tick=action==='play' ? Math.floor(age*1.45-.5) : Math.floor(age*({dance:5,nap:.7}[action]||0))
+  if(tick<0||tick===beat)return
   beat=tick
   if(action==='dance'){
     const note=[523,659,784,988,880,784,659,440,494,587,698,880,784,698,587,392][tick%16]
-    tone(note,.31,.14,note,0,'triangle')
-    if(tick%2===0){tone(note/4,.27,.097);burst(innerWidth/2+Math.sin(age*4)*innerHeight*.22,innerHeight*.33,'♪',1)}
+    tone(note,.31,.045,note,0,'triangle')
+    if(tick%2===0){tone(note/4,.27,.032);burst(innerWidth/2+Math.sin(age*4)*innerHeight*.22,innerHeight*.33,'♪',1)}
   }
-  if(action==='snack'&&tick>=3&&tick<=6)tone(247,.112,.19,72,0,'triangle')
-  if(action==='play')tone(288,.22,.16,82,.31)
+  if(action==='play')tone(288,.22,.065,82)
   if(action==='nap')burst(innerWidth*.59,innerHeight*.42,'z',1)
 }
 const menu=$('#tricks')
@@ -269,26 +263,24 @@ function perform(age) {
   if(time>idleAt&&voice==='idle'&&action!=='nap'&&!press&&Math.abs(azimuth)<.02) {
     action=idleMoves[idleIndex++%idleMoves.length]
     side=idleIndex%2===0?1:-1
-    start=time;idleAt=time+13+Math.random()*4;beat=-1
+    start=time;idleAt=time+13+Math.random()*4;beat=-1;cue=0;age=0
+    react(action,true)
   }
   if(voice!=='idle')idleAt=time+10
-  if(age<lastAge) cue=0
   const item=cues[action]?.[cue]
   if(item&&age>=item[0]&&age<durations[action]){
-    const [,note,emoji,offset]=item
-    tone(note,.24,.1,note*1.27)
+    const [,emoji,offset]=item
     if(emoji)burst(innerWidth/2+(offset||0)*innerHeight/units,innerHeight*.42,emoji,3)
     cue++
   }
-  lastAge=age
 }
-let lastAge=0, cue=0
+let cue=0
 const cues={
-  kiss:[[1.29,880,'♥'],[1.51,1047,'♥',.28]],
-  wink:[[.48,990,'✦',.41]],peek:[[.94,530],[2.07,934,'✦',-.6]],
-  spin:[[.55,612,'✦',.75],[1.62,816,'✦',-.7]],
-  sneeze:[[.35,391],[1.2,195,'✦',.37]],clap:[[.36,411],[.76,521],[1.16,622],[1.56,782],[1.96,880,'♥']],
-  hop:[[.3,554],[1.11,743,'✦']],wag:[[.89,505],[1.7,567],[2.52,661]],
+  kiss:[[1.29,'♥'],[1.51,'♥',.28]],
+  wink:[[.48,'✦',.41]],peek:[[2.07,'✦',-.6]],
+  spin:[[.55,'✦',.75],[1.62,'✦',-.7]],
+  sneeze:[[1.23,'✦',.37]],clap:[[1.96,'♥']],
+  hop:[[1.11,'✦']],
 }
 
 // Sample the displayed pose on interruption, then ease into the next gesture.
@@ -324,7 +316,9 @@ function crossfade(model) {
 let blendPose
 let previous=performance.now()
 function frame(now){
-  const dt=Math.min(.05,Math.max(0,(now-previous)*.001));previous=now;time+=dt
+  const elapsed=Math.max(0,(now-previous)*.001)
+  const dt=Math.min(.05,elapsed)
+  previous=now;time+=elapsed
   if(!ready)return
   perform(time-start)
   reflectAction(time-start)
@@ -337,7 +331,7 @@ function frame(now){
   const tail = model.getObjectByName('Tail')
   const tuck = T.MathUtils.clamp((5.6-units*innerWidth/innerHeight)/2,0,1)
   blendPose(action+start+voice,dt,()=>{
-    animate(time,dt,action,age,look,voice,amplitude,side,narrow)
+    animate(time,dt,action,age,look,voice,amplitude,side,narrow,reactionLevel())
     // Keep the outward arc inside the two gesture rails on phones.
     const clearance = .32*Math.max(0,-tail.userData.sweep)
     tail.rotation.y = tail.rotation.y*(1-.94*tuck) + (1.257+clearance-azimuth)*tuck
@@ -361,7 +355,10 @@ new GLTFLoader().load(import.meta.env.BASE_URL+'moru.glb',gltf=>{
   })
   animate=rig(model,apple,ball,shadow)
   blendPose=crossfade(model)
+  previous=performance.now()
   ready=true
   toast('')
   renderer.setAnimationLoop(frame)
 },undefined,err=>{console.error(err);toast('모루 모델을 불러오지 못했어요')})
+
+preloadReactions()
